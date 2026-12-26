@@ -21,11 +21,12 @@ section{background:var(--card);border-radius:8px;padding:10px;margin:8px 0}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--line);padding:8px;text-align:center}
 #tabs{flex-wrap:wrap}#tabs button{flex:1 1 22%;width:auto;padding:10px 2px;font-size:15px}
 button:disabled,input:disabled{opacity:.45;cursor:default}.dim{font-size:14px;opacity:.8}
-.fbox svg{display:block;width:100%;aspect-ratio:2796/2035;border-radius:8px;background:#55585c;user-select:none;-webkit-user-select:none}.fbox text{pointer-events:none}
+.fbox svg{display:block;width:100%;aspect-ratio:4196/2035;border-radius:8px;background:#55585c;user-select:none;-webkit-user-select:none}.fbox text{pointer-events:none}
 .fwarn{margin:8px 0 0;padding:8px 10px;border-radius:6px;background:var(--card);font-weight:600}.fwarn.bad{background:#ffc83d;color:#1c1a10}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.chips button{border-left:8px solid var(--c);padding:8px 4px}.chips button.on{background:var(--ink);color:var(--bg)}.chips small{display:block;font-weight:400}
 .ftime{align-items:center}.ftime input{padding:0;border:0;background:none;min-height:36px}.ftime output{min-width:56px;text-align:right;font-variant-numeric:tabular-nums}
 .fbox.big{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;background:var(--bg);padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}.fbox.big svg{flex:1;min-height:0;aspect-ratio:auto}.fbox.big .bar{margin:6px 0 0}
-.slot{border-left:8px solid var(--c)}.slot.sel{outline:2px solid var(--c)}.slot select{margin-top:6px}
+.slot{border-left:8px solid var(--c)}.slot select{margin-top:6px}
 .rk td,.rk th{padding:6px 3px}.rk button{border:0;background:none;padding:4px 0;text-decoration:underline}.rk small{display:block;font-weight:400;font-size:12px;opacity:.8}
 #cmpauto:empty{display:none}
 .item{display:block;text-align:left;margin:6px 0}.item small{display:block;font-weight:400;opacity:.75}
@@ -77,10 +78,11 @@ const f=x=>x?x.toFixed(1):'–';
 let paths=[];
 try{paths=JSON.parse(localStorage.getItem('paths'))||[]}catch{}
 const keep=()=>{try{localStorage.setItem('paths',JSON.stringify(paths))}catch{$('msg').textContent='This browser could not save the drawing.'}sync()};
-// ---- Autos on the field (from Match Map). Three robots, always drawn from the blue side.
+// ---- Autos on the field (from Match Map). Up to six robots on the full field, blue on the right half of the image.
+// The field is the same from both ends once turned halfway around, so a saved auto can be shown on either alliance.
 // Field image: AdvantageScope 2D field assets, Copyright (c) 2021-2026 Littleton Robotics. License at the end of this file.
-const FLD={w:4196,h:2035,box:[254,121,3951,1917],ppm:3697/16.541,x0:1400,start:[[3156,1620],[3156,1018],[3156,420]]};
-const BOTC=['#22d3a5','#2a9bff','#ff9f2e'],BOTN=['Green','Blue','Orange'],SPEED=3*FLD.ppm,AUTO=20,NS='http://www.w3.org/2000/svg';
+const FLD={w:4196,h:2035,box:[254,121,3951,1917],ppm:3697/16.541,x0:0,start:[[3156,1620],[3156,1018],[3156,420]]};
+const BOTC=['#2a9bff','#35dcea','#b594ff','#ff5a3c','#ffd59a','#ff5fd0'],BOTN=['Blue 1','Blue 2','Blue 3','Red 1','Red 2','Red 3'],MID=(FLD.box[0]+FLD.box[2])/2,SPEED=3*FLD.ppm,AUTO=20,NS='http://www.w3.org/2000/svg';
 const sv=(t,a={},...k)=>{const e=document.createElementNS(NS,t);for(const i in a)e.setAttribute(i,a[i]);e.append(...k);return e};
 const spin=q=>q.map((v,i)=>i%2?FLD.box[1]+FLD.box[3]-v:FLD.box[0]+FLD.box[2]-v);
 // Saved paths use the first version's 800 by 400 drawing, so old drawings and other phones keep working.
@@ -90,15 +92,16 @@ function fromLines(l){
   if(q.length<4||!q.every(Number.isFinite))return null;
   return q[0]<(FLD.box[0]+FLD.box[2])/2?spin(q):q;
 }
-const toLines=q=>{const p=[];for(let i=0;i<q.length;i+=2)p.push([Math.round((FLD.box[2]-q[i])/3697*8000)/10,Math.round((FLD.box[3]-q[i+1])/1796*4000)/10]);return[{c:'#1565d8',p}]};
+const sideOf=l=>l?.[0]?.p?.[0]?.[0]>400?'red':'blue';
+const toLines=q=>{const p=[];for(let i=0;i<q.length;i+=2)p.push([Math.round((FLD.box[2]-q[i])/3697*8000)/10,Math.round((FLD.box[3]-q[i+1])/1796*4000)/10]);return[{c:q[0]<MID?'#d22f2f':'#1565d8',p}]};
 const matchLabel=m=>/^\d+$/.test(m)?'Match '+m:m;
 let mapAutos={};
 try{for(const v of JSON.parse(localStorage.getItem('mm-reports'))||[])if(Array.isArray(v?.path)&&v.path.length>=4&&v.path.every(Number.isFinite))mapAutos[v.id]=spin(v.path)}catch{}
-const autosOf=t=>[...paths.filter(p=>p.team===t&&fromLines(p.lines)).reverse().map(p=>({id:String(p.id),name:matchLabel(p.match),match:p.match,f:fromLines(p.lines)})),
+const autosOf=t=>[...paths.filter(p=>p.team===t&&fromLines(p.lines)).reverse().map(p=>({id:String(p.id),name:matchLabel(p.match)+', '+sideOf(p.lines)+' side',match:p.match,f:fromLines(p.lines)})),
   ...(mapAutos[t]?[{id:'map',name:'From Match Map',match:'',f:mapAutos[t]}]:[])];
-const emptySlot=()=>({team:'',match:'',f:null,pos:null,dirty:false,id:''});
-const fill=(s,a)=>Object.assign(s,{f:a?[...a.f]:null,pos:null,match:a?.match||'',id:a?.id||'',dirty:false});
-let lab=[emptySlot(),emptySlot(),emptySlot()],labSel=0,tool='draw',hist=[],redo=[],fv=null;
+const emptySlot=red=>({red:!!red,team:'',match:'',f:null,pos:null,dirty:false,id:''});
+const fill=(s,a)=>Object.assign(s,{f:a?(s.red?spin(a.f):[...a.f]):null,pos:null,match:a?.match||'',id:a?.id||'',dirty:false});
+let lab=[0,0,0,1,1,1].map(emptySlot),labSel=0,tool='draw',hist=[],redo=[],fv=null;
 const len=q=>{let L=0;for(let i=2;i<q.length;i+=2)L+=Math.hypot(q[i]-q[i-2],q[i+1]-q[i-1]);return L};
 function along(q,t){
   let d=t*len(q);
@@ -119,12 +122,12 @@ function mountField(host,slots,edit,changed){
 <div class="bar">${edit?['Move','Draw','Erase'].map(t=>`<button data-tool="${t.toLowerCase()}">${t}</button>`).join(''):''}<button data-play class="on">Play</button></div>
 <div class="bar">${edit?'<button data-undo>Undo</button><button data-redo>Redo</button>':''}<button data-big>Full screen</button></div></div>`;
   const wrap=host.firstChild,q=s=>wrap.querySelector(s),svg=sv('svg',{role:'img','aria-label':'Field from above'}),turn=sv('g'),art=sv('g'),scrub=q('.ftime input'),out=q('output');
-  turn.append(sv('image',{href:FIELD_IMG,width:FLD.w,height:FLD.h}),art);svg.append(turn);wrap.prepend(svg);if(edit)svg.style.touchAction='none';
+  const pic=sv('image',{href:FIELD_IMG,width:FLD.w,height:FLD.h});turn.append(pic,art);svg.append(turn);wrap.prepend(svg);if(edit)svg.style.touchAction='none';
   let ang=180,px=1,now=null,raf=0,drag=null;
-  const posOf=i=>slots[i].f?slots[i].f.slice(0,2):slots[i].pos||FLD.start[i];
+  const posOf=i=>slots[i].f?slots[i].f.slice(0,2):slots[i].pos||(slots[i].red?spin(FLD.start[i%3]):FLD.start[i%3]),col=i=>BOTC[i%3+(slots[i].red?3:0)];
   const secs=i=>slots[i].f?len(slots[i].f)/SPEED:0,total=()=>Math.max(0,...slots.map((_,i)=>secs(i)));
   const spot=(i,t)=>{const T=secs(i);return T?along(slots[i].f,Math.min(1,t/T)):posOf(i)};
-  const label=i=>slots[i].team||BOTN[i];
+  const label=i=>slots[i].team||(slots[i].red?'R':'B')+(i%3+1);
   function fit(){
     const w=svg.clientWidth,h=svg.clientHeight;if(!w||!h)return;
     const tall=h>w,rw=FLD.w-FLD.x0,W=tall?FLD.h:rw,H=tall?rw:FLD.h;ang=tall?90:180;
@@ -134,14 +137,14 @@ function mountField(host,slots,edit,changed){
   function draw(){
     art.replaceChildren();const t=now;
     slots.forEach((s,i)=>{if(!s.f)return;const f=s.f,n=f.length;let d='';for(let k=0;k<n;k+=2)d+=(k?'L':'M')+f[k]+' '+f[k+1];
-      const p=(c,w)=>sv('path',{d,fill:'none',stroke:c,'stroke-width':w*px,'stroke-linejoin':'round','stroke-linecap':'round'});art.append(p('#17191b',7),p(BOTC[i],edit&&i===labSel?4.5:3.5));
+      const p=(c,w)=>sv('path',{d,fill:'none',stroke:c,'stroke-width':w*px,'stroke-linejoin':'round','stroke-linecap':'round'});art.append(p('#17191b',7),p(col(i),edit&&i===labSel?4.5:3.5));
       let j=n-4;while(j>1&&Math.hypot(f[n-2]-f[j],f[n-1]-f[j+1])<14*px)j-=2;const a=Math.atan2(f[n-1]-f[j+1],f[n-2]-f[j])*180/Math.PI,r=9*px;
-      art.append(sv('path',{d:`M${r} 0L${-r} ${-r}L${-r} ${r}Z`,fill:BOTC[i],stroke:'#17191b','stroke-width':1.5*px,transform:`translate(${f[n-2]} ${f[n-1]}) rotate(${a})`}))});
+      art.append(sv('path',{d:`M${r} 0L${-r} ${-r}L${-r} ${r}Z`,fill:col(i),stroke:'#17191b','stroke-width':1.5*px,transform:`translate(${f[n-2]} ${f[n-1]}) rotate(${a})`}))});
     const order=slots.map((_,i)=>i).sort((a,b)=>(a===labSel)-(b===labSel));
     for(const i of order){const T=secs(i),[x,y]=t===null?posOf(i):spot(i,t),k=Math.min(t||0,Math.max(0,T-.15)),a=spot(i,k),b=spot(i,k+.15),face=T?Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI:0;
       const r=Math.max(.45*FLD.ppm,11*px),name=label(i),w=(name.length*8.4+10)*px,sel=edit&&i===labSel;
-      art.append(sv('rect',{x:-r,y:-r,width:2*r,height:2*r,rx:r*.3,fill:'#1b2130',stroke:BOTC[i],'stroke-width':(sel?5:3)*px,transform:`translate(${x} ${y}) rotate(${face})`}),
-        sv('g',{transform:`translate(${x} ${y}) rotate(${-ang})`},sv('rect',{x:-w/2,y:-9*px,width:w,height:18*px,rx:5*px,fill:'#1b2130',stroke:BOTC[i],'stroke-width':(sel?3:1.5)*px}),sv('text',{'font-size':14*px,'font-weight':700,'text-anchor':'middle',y:4.8*px,fill:'#fff'},name)))}
+      art.append(sv('rect',{x:-r,y:-r,width:2*r,height:2*r,rx:r*.3,fill:'#1b2130',stroke:col(i),'stroke-width':(sel?5:3)*px,transform:`translate(${x} ${y}) rotate(${face})`}),
+        sv('g',{transform:`translate(${x} ${y}) rotate(${-ang})`},sv('rect',{x:-w/2,y:-9*px,width:w,height:18*px,rx:5*px,fill:'#1b2130',stroke:col(i),'stroke-width':(sel?3:1.5)*px}),sv('text',{'font-size':14*px,'font-weight':700,'text-anchor':'middle',y:4.8*px,fill:'#fff'},name)))}
   }
   function check(){
     const T=total(),msg=[];scrub.max=Math.ceil(T*20)/20||1;scrub.disabled=q('[data-play]').disabled=!T;
@@ -171,7 +174,7 @@ function mountField(host,slots,edit,changed){
     const step=(from,to)=>{if(!from.length)return;to.push(snap());JSON.parse(from.pop()).forEach(([a,b,c],i)=>Object.assign(slots[i],{f:a,pos:b,dirty:c}));refresh();changed()};
     q('[data-undo]').onclick=()=>step(hist,redo);q('[data-redo]').onclick=()=>step(redo,hist);
     wrap.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;check()});
-    const at=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(turn.getScreenCTM().inverse());return[Math.round(Math.min(FLD.box[2],Math.max(FLD.x0,p.x))),Math.round(Math.min(FLD.box[3],Math.max(FLD.box[1],p.y)))]};
+    const at=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(turn.getScreenCTM().inverse());return[Math.round(Math.min(FLD.box[2],Math.max(FLD.box[0],p.x))),Math.round(Math.min(FLD.box[3],Math.max(FLD.box[1],p.y)))]};
     const near=(list,p,max)=>{let best=null,d=max*px;for(const[k,a,b]of list){const l=Math.hypot(a-p[0],b-p[1]);if(l<d){d=l;best=k}}return best};
     const pick=i=>{if(labSel!==i){labSel=i;changed()}};
     svg.onpointerdown=e=>{
@@ -187,7 +190,8 @@ function mountField(host,slots,edit,changed){
     svg.onpointermove=e=>{
       if(!drag||!e.isPrimary)return;const p=at(e),s=slots[drag.i];
       if(drag.f){const f=drag.f,n=f.length;if(Math.hypot(p[0]-f[n-2],p[1]-f[n-1])>3*px&&n<1600){f.push(...p);s.f=f;drag.moved=true}}
-      else{const o=[p[0]+drag.off[0],p[1]+drag.off[1]];if(s.f)s.f.splice(0,2,...o);else s.pos=o;drag.moved=true}
+      else{const x=p[0]+drag.off[0],o=[s.red?Math.min(MID-1,x):Math.max(MID+1,x),p[1]+drag.off[1]]; // robots start on their own half
+        if(s.f)s.f.splice(0,2,...o);else s.pos=o;drag.moved=true}
       draw();
     };
     svg.onpointerup=svg.onpointercancel=()=>{if(!drag)return;const d=drag;drag=null;if(d.moved){const s=slots[d.i];if(d.f)s.f=tidy(s.f,1.6*px);s.dirty=!!s.f;mark(d.before);changed()}refresh()};
@@ -196,24 +200,24 @@ function mountField(host,slots,edit,changed){
 }
 function listPaths(){
   if(!$('plist'))return;
-  $('plist').innerHTML=(paths.length?'<strong>Saved autos</strong>':'')+paths.slice().reverse().map(p=>`<button class="item" data-open="${esc(p.id)}">Team ${p.team}<small>${esc(matchLabel(p.match))}</small></button>`).join('');
+  $('plist').innerHTML=(paths.length?'<strong>Saved autos</strong>':'')+paths.slice().reverse().map(p=>`<button class="item" data-open="${esc(p.id)}">Team ${p.team}<small>${esc(matchLabel(p.match))}, ${sideOf(p.lines)} side</small></button>`).join('');
   $('plist').onclick=e=>{const b=e.target.closest('[data-open]');if(!b)return;const p=paths.find(x=>String(x.id)===b.dataset.open);if(!p)return;
     // Goes in the first empty robot, or replaces the selected one.
-    let i=lab.findIndex(s=>!s.team&&!s.f);if(i<0)i=labSel;
-    if(lab[i].dirty){$('msg').textContent='Save or clear the '+BOTN[i].toLowerCase()+' robot first.';scrollTo(0,0);return}
+    const red=sideOf(p.lines)==='red',free=s=>!s.team&&!s.f;let i=lab.findIndex(s=>free(s)&&s.red===red);if(i<0)i=lab.findIndex(free);if(i<0)i=labSel;
+    if(lab[i].dirty){$('msg').textContent='Save or clear '+BOTN[i]+' first.';scrollTo(0,0);return}
     labSel=i;lab[i].team=String(p.team);fill(lab[i],{f:fromLines(p.lines)||[],match:p.match,id:String(p.id)});if(!lab[i].f.length)lab[i].f=null;hist=[];redo=[];field();scrollTo(0,0)};
 }
 function slotsView(){
   if(!$('slots'))return;
-  $('slots').innerHTML=lab.map((s,i)=>{const a=autosOf(Number(s.team));return `<section class="slot${i===labSel?' sel':''}" data-s="${i}" style="--c:${BOTC[i]}"><strong>${BOTN[i]} robot</strong>${s.dirty?' (not saved)':''}
-<div class="bar"><input data-in="team" inputmode="numeric" placeholder="Team number" aria-label="${BOTN[i]} robot team number" value="${esc(s.team)}"><input data-in="match" placeholder="Match number" aria-label="${BOTN[i]} robot match number" value="${esc(s.match)}"></div>
+  $('slots').innerHTML='<div class="chips">'+lab.map((s,i)=>`<button data-pick="${i}" class="${i===labSel?'on':''}" style="--c:${BOTC[i]}">${BOTN[i]}<small>${esc(s.team||'No team')}${s.dirty?' (not saved)':s.f?', auto':''}</small></button>`).join('')+'</div>'+lab.map((s,i)=>{if(i!==labSel)return '';const a=autosOf(Number(s.team));return `<section class="slot" data-s="${i}" style="--c:${BOTC[i]}"><strong>${BOTN[i]}</strong>${s.dirty?' (not saved)':''}
+<div class="bar"><input data-in="team" inputmode="numeric" placeholder="Team number" aria-label="${BOTN[i]} team number" value="${esc(s.team)}"><input data-in="match" placeholder="Match number" aria-label="${BOTN[i]} match number" value="${esc(s.match)}"></div>
 ${a.length?`<select data-saved aria-label="Saved autos for team ${esc(s.team)}"><option value="">New auto</option>${a.map(x=>`<option value="${esc(x.id)}" ${x.id===s.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
 <div class="bar"><button data-act="flip" ${s.f?'':'disabled'}>Flip side</button><button data-act="clear" ${s.f||s.team?'':'disabled'}>Clear</button>${s.id&&s.id!=='map'?'<button data-act="del">Delete</button>':''}</div></section>`}).join('');
 }
 function saveAutos(){
   const l=lab.filter(s=>s.dirty&&s.f),say=t=>{$('msg').textContent=t;scrollTo(0,0)};
   if(!l.length)return say('Draw an auto first, then save.');
-  for(const s of l){s.match=s.match.trim()||'Pit';if(!(Number.isInteger(+s.team)&&+s.team>0)){slotsView();return say('Enter the team number for the '+BOTN[lab.indexOf(s)].toLowerCase()+' robot.')}}
+  for(const s of l){s.match=s.match.trim()||'Pit';if(!(Number.isInteger(+s.team)&&+s.team>0)){labSel=lab.indexOf(s);slotsView();fv?.refresh();return say('Enter the team number for '+BOTN[lab.indexOf(s)]+'.')}}
   if(new Set(l.map(s=>+s.team+'/'+s.match)).size<l.length)return say('Two robots have the same team and match. Change one of the match numbers.');
   l.forEach((s,i)=>{
     const t=+s.team,same=p=>p.team===t&&p.match===s.match;
@@ -227,49 +231,51 @@ function field(){
   $('view').innerHTML=`<div id="fhost"></div><div id="slots"></div>
 <p class="dim">Leave the match number blank if the team showed you the auto in the pit.</p>
 <div class="bar"><button id="savep" class="on">Save autos</button></div>
-<section><strong>Load an alliance</strong><div id="ally"></div></section><div id="plist"></div>
+<section><strong>Load a match</strong><div id="ally"></div></section><div id="plist"></div>
 <p class="dim">Every robot is timed at a steady 3 m/s (10 ft/s) without stopping, so meeting times are estimates.</p>`;
   mountField($('fhost'),lab,true,slotsView);slotsView();listPaths();allyView();
   $('savep').onclick=saveAutos;
   const box=$('slots'),of=e=>+e.target.closest('[data-s]').dataset.s;
-  box.oninput=e=>{const k=e.target.dataset.in;if(k){lab[of(e)][k]=e.target.value;if(k==='team')fv.refresh()}};
+  box.oninput=e=>{const k=e.target.dataset.in;if(k){lab[of(e)][k]=e.target.value;if(k==='team'){fv.refresh();box.querySelector('[data-pick="'+of(e)+'"] small').textContent=e.target.value||'No team'}}};
   box.onchange=e=>{const i=of(e),s=lab[i];
     if(e.target.dataset.in==='team'){const a=autosOf(Number(s.team))[0];if(!s.dirty){const m=s.match;fill(s,a);if(!a)s.match=m;hist=[];redo=[]}}
     else if('saved' in e.target.dataset){if(s.dirty){$('msg').textContent='Save or clear this drawing before opening another auto.';slotsView();return}fill(s,autosOf(Number(s.team)).find(x=>x.id===e.target.value));hist=[];redo=[]}
     else return;
     labSel=i;$('msg').textContent='';slotsView();fv.refresh()};
-  box.onclick=e=>{const b=e.target.closest('[data-act]');if(!b){const s=e.target.closest('[data-s]');if(s&&labSel!==+s.dataset.s){labSel=+s.dataset.s;box.querySelectorAll('[data-s]').forEach(x=>x.classList.toggle('sel',x===s));fv.refresh()}return}
+  box.onclick=e=>{const c=e.target.closest('[data-pick]');if(c){labSel=+c.dataset.pick;slotsView();fv.refresh();return}
+    const b=e.target.closest('[data-act]');if(!b)return;
     const i=of(e),s=lab[i],act=b.dataset.act;labSel=i;
     if(act==='flip'){fv.mark();s.f=s.f.map((v,k)=>k%2?FLD.box[1]+FLD.box[3]-v:v);s.dirty=true}
-    else if(act==='clear'){if(s.dirty&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to clear';return}Object.assign(s,emptySlot());hist=[];redo=[]}
+    else if(act==='clear'){if(s.dirty&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to clear';return}Object.assign(s,emptySlot(s.red));hist=[];redo=[]}
     else{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete';return}drop('paths',s.id);paths=paths.filter(p=>String(p.id)!==s.id);keep();fill(s,null);hist=[];redo=[];listPaths();$('msg').textContent='Auto deleted.'}
     slotsView();fv.refresh()};
 }
 const tidyMatches=l=>l.map(m=>{const side=c=>(m.alliances?.[c]?.team_keys||[]).map(k=>parseInt(String(k).slice(3),10));return{lv:String(m.comp_level),set:+m.set_number,num:+m.match_number,red:side('red'),blue:side('blue')}});
 const byMatch=(a,b)=>LEVELS.indexOf(a.lv)-LEVELS.indexOf(b.lv)||a.set-b.set||a.num-b.num;
 async function allyView(){
-  if(!comp||!tbaKey){$('ally').innerHTML='<p>Pick your event to load the three robots from any match.</p><button data-choose>Choose event</button>';return}
+  if(!comp||!tbaKey){$('ally').innerHTML='<p>Pick your event to load all six robots from any match.</p><button data-choose>Choose event</button>';return}
   let l;try{l=(await tba('event/'+comp.key+'/matches/simple','tbam'+comp.key,tidyMatches)).d.sort(byMatch)}catch(e){if($('ally'))$('ally').textContent=e.message;return}
   if(tab!=='auto'||!$('ally'))return;
   if(!l.length){$('ally').innerHTML='<p>No matches are posted for '+esc(comp.name)+' yet.</p>';return}
-  $('ally').innerHTML=`<div class="bar"><select id="allym" aria-label="Match">${l.map((m,i)=>`<option value="${i}">${m.lv==='qm'?'Qualification '+m.num:'Playoff '+matchName(m)}</option>`).join('')}</select></div><div class="bar"><button data-side="red"></button><button data-side="blue"></button></div>`;
-  const names=()=>{const m=l[+$('allym').value];$('ally').querySelectorAll('[data-side]').forEach(b=>{delete b.dataset.sure;const c=b.dataset.side;b.textContent=(c==='red'?'Red: ':'Blue: ')+m[c].join(', ')})};
+  $('ally').innerHTML=`<div class="bar"><select id="allym" aria-label="Match">${l.map((m,i)=>`<option value="${i}">${m.lv==='qm'?'Qualification '+m.num:'Playoff '+matchName(m)}</option>`).join('')}</select></div><p id="allyt"></p><button id="allyb">Load these teams</button>`;
+  const names=()=>{const m=l[+$('allym').value];$('allyt').textContent='Blue: '+m.blue.join(', ')+'. Red: '+m.red.join(', ')+'.'};
   $('allym').onchange=names;names();
-  $('ally').querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{
-    if(lab.some(s=>s.dirty)&&!b.dataset.sure){b.dataset.sure=1;$('msg').textContent='This replaces drawings you have not saved. Tap the alliance again to replace them.';scrollTo(0,0);return}
-    const m=l[+$('allym').value];lab.forEach((s,i)=>{const t=m[b.dataset.side][i],a=autosOf(t)[0];s.team=t?String(t):'';fill(s,a);if(!a)s.match=matchName(m)});
-    hist=[];redo=[];labSel=0;$('msg').textContent='';slotsView();fv.refresh();scrollTo(0,0)});
+  $('allyb').onclick=e=>{const b=e.target;
+    if(lab.some(s=>s.dirty)&&!b.dataset.sure){b.dataset.sure=1;$('msg').textContent='This replaces drawings you have not saved. Tap Load these teams again to replace them.';scrollTo(0,0);return}
+    const m=l[+$('allym').value];lab.forEach((s,i)=>{const t=m[s.red?'red':'blue'][i%3],a=autosOf(t)[0];s.team=t?String(t):'';fill(s,a);if(!a)s.match=matchName(m)});
+    delete b.dataset.sure;hist=[];redo=[];labSel=0;$('msg').textContent='';slotsView();fv.refresh();scrollTo(0,0)};
 }
 // ---- Autos inside Compare: the picked teams on one field
-let cmpAuto={};
+let cmpAuto={},cmpRed=false;
 function compareAutos(sel){
-  const all=sel.map(autosOf),slots=sel.map((t,i)=>{const s=emptySlot(),a=all[i].find(x=>x.id===cmpAuto[t])||all[i][0];s.team=String(t);fill(s,a);return s});
-  $('cmpauto').innerHTML=!sel.length?'<p>Pick up to three teams to see their autos together.</p>':`<div id="fhost"></div>${sel.map((t,i)=>`<section class="slot" style="--c:${BOTC[i]}"><strong>Team ${t}</strong>${all[i].length?`<select data-ca="${t}" aria-label="Auto for team ${t}">${all[i].map(a=>`<option value="${esc(a.id)}" ${a.id===slots[i].id?'selected':''}>${esc(a.name)}</option>`).join('')}</select>`:'<div>No saved auto yet.</div>'}<div>Auto points: ${n(pts(t,'auto'))} on average</div></section>`).join('')}<div class="bar"><button id="toauto">Draw or edit these autos</button></div>`;
+  const all=sel.map(autosOf),slots=sel.map((t,i)=>{const s=emptySlot(cmpRed),a=all[i].find(x=>x.id===cmpAuto[t])||all[i][0];s.team=String(t);fill(s,a);return s});
+  $('cmpauto').innerHTML=!sel.length?'<p>Pick up to three teams to see their autos together.</p>':`<div class="bar"><button data-cs="" class="${cmpRed?'':'on'}">On blue</button><button data-cs="1" class="${cmpRed?'on':''}">On red</button></div><div id="fhost"></div>${sel.map((t,i)=>`<section class="slot" style="--c:${BOTC[i+(cmpRed?3:0)]}"><strong>Team ${t}</strong>${all[i].length?`<select data-ca="${t}" aria-label="Auto for team ${t}">${all[i].map(a=>`<option value="${esc(a.id)}" ${a.id===slots[i].id?'selected':''}>${esc(a.name)}</option>`).join('')}</select>`:'<div>No saved auto yet.</div>'}<div>Auto points: ${n(pts(t,'auto'))} on average</div></section>`).join('')}<div class="bar"><button id="toauto">Draw or edit these autos</button></div>`;
   if(!sel.length)return;
   mountField($('fhost'),slots,false);
+  $('cmpauto').querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{cmpRed=!!b.dataset.cs;compareAutos(sel)});
   $('cmpauto').onchange=e=>{const t=e.target.dataset.ca;if(t){e.stopPropagation();cmpAuto[t]=e.target.value;compareAutos(sel)}};
   $('toauto').onclick=()=>{if(lab.some(s=>s.dirty)){$('msg').textContent='You have an unsaved drawing in Auto path. Save or clear it first.';scrollTo(0,0);return}
-    lab=[0,1,2].map(i=>slots[i]||emptySlot());labSel=0;hist=[];redo=[];tab='auto';$('msg').textContent='';render();scrollTo(0,0)};
+    const o=cmpRed?3:0;[0,1,2].forEach(i=>lab[o+i]=slots[i]||emptySlot(cmpRed));labSel=o;hist=[];redo=[];tab='auto';$('msg').textContent='';render();scrollTo(0,0)};
 }
 // ---- Rankings at the competition, from The Blue Alliance
 let comp=null,ranks=null,rankAt=0,rankBy='rank',rankFind='',rankNote='',wantRank=false,names={};
